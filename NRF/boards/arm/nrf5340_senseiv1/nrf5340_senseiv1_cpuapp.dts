@@ -193,25 +193,45 @@
  * SPI instance of the nRF5340. Used by the ExG/EMG shields (ADS1298,
  * CS via GPIO P0.11/P1.09) and foreseen for WiFi/mmWave shields.
  * Chip selects are per-device GPIOs, not cs-gpios here, because several
- * shields share the bus and the application arbitrates access. */
+ * shields share the bus and the application arbitrates access.
+ *
+ * status = "reserved", not "okay": spi/spi_a.c drives this bus entirely
+ * through raw nrfx calls (hardcoded pin numbers, its own IRQ_CONNECT) --
+ * it never goes through Zephyr's pinctrl or SPI driver subsystem, so
+ * these pinctrl-0/1 states are informational only, never applied. "okay"
+ * only ever mattered as long as CONFIG_SPI stayed off project-wide; once
+ * anything (e.g. the SD shield's zephyr,sdhc-spi-slot) turns CONFIG_SPI
+ * on, Zephyr's generic spi_nrfx_spim driver auto-instantiates a device
+ * for every nordic,nrf-spim node with status "okay" -- colliding with
+ * spi_a.c's own manual IRQ_CONNECT for the same SPIM4 IRQ ("multiple
+ * registrations ... for irq 10" at link time). "reserved" means exactly
+ * "operational, but controlled by something outside this driver
+ * framework" -- Zephyr's DT_INST_FOREACH_STATUS_OKAY-based auto-probing
+ * skips it, while the node (and its pinctrl states, and anything that
+ * looks it up by label) still exists for everyone else. */
 spi_a: &spi4 {
 	compatible = "nordic,nrf-spim";
 	pinctrl-0 = <&spi_a_default>;
 	pinctrl-1 = <&spi_a_sleep>;
 	pinctrl-names = "default", "sleep";
-	status = "okay";
+	status = "reserved";
 };
 
 /* SPI_B: always-available shield bus on SPIM2 (max 8 MHz). Used by the
  * US/WULPUS shield (MSP430, CS P1.08). Occupies serial-box 2, so i2c2
  * and uart2 must stay disabled; serial-box 3 (uart3) is kept free for
- * the GAP9 UART. */
+ * the GAP9 UART.
+ *
+ * status = "reserved": same reasoning as spi_a above -- wulpus_appl.c
+ * also drives this bus via raw nrfx (its own hardcoded pins and
+ * IRQ_CONNECT), so it must stay out of Zephyr's generic SPI driver's
+ * auto-instantiation now that CONFIG_SPI is on (SD shield). */
 spi_b: &spi2 {
 	compatible = "nordic,nrf-spim";
 	pinctrl-0 = <&spi_b_default>;
 	pinctrl-1 = <&spi_b_sleep>;
 	pinctrl-names = "default", "sleep";
-	status = "okay";
+	status = "reserved";
 };
 
 &i2c2 {

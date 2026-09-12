@@ -1,0 +1,15 @@
+# Copyright (c) 2024 Nordic Semiconductor ASA
+# SPDX-License-Identifier: Apache-2.0
+
+CONFIG_GPIO_PCA64XXA=n
+CONFIG_BME680=n
+
+
+CONFIG_TFM_SECURE_UART=n
+CONFIG_TFM_LOG_LEVEL_SILENCE=y
+
+# SD card / FAT filesystem: NOT set here. Confirmed (by checking the actual
+# resolved build/zephyr/.config) that lines in this file don't reliably take
+# effect for this board/shield setup -- moved to `select` on the NRF_SD
+# Kconfig option instead (src_NRF/Kconfig), which does.
+
