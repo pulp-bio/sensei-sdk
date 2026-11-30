@@ -1,0 +1,61 @@
+/*
+ * Copyright (c) 2022 Nordic Semiconductor ASA
+ *
+ * SPDX-License-Identifier: LicenseRef-Nordic-5-Clause
+ */
+/*
+ * SENSEI Sense-Trigger interface (external sync I/O, e.g. OptiTrack eSync2).
+ *
+ * Two spare GPIOs:
+ *   SENSE   (sense in)  = P0.17 -- input, timestamps the external device's
+ *                                  sync output edges. Direct to the
+ *                                  board-to-board connector (nRF_QSPI_CLK).
+ *   TRIGGER (sense out) = P0.18 -- output, drives the external device's
+ *                                  trigger/record input. Reaches the
+ *                                  connector through the TS5A3153 mux, see
+ *                                  sense_cs_route below.
+ *
+ * Both pins are ACTIVE_HIGH so logical == physical level: edge selection
+ * (rising/falling/both) and trigger level are runtime settings from BioGUI
+ *
+ * TS5A3153 mux (COM = nRF_QSPI_CS = P0.18), select = P0.19
+ * (nRF_QSPI_CS_SEL), EN tied low:
+ *   P0.19 physical HIGH -> NO -> nRF_QSPI_CS_CONN (connector)
+ *   P0.19 physical LOW  -> NC -> nRF_QSPI_CS_RAM  (on-board RAM, must be umounted if using the QSPI pins for other purpises)
+ * sense_cs_route is ACTIVE_HIGH (unlike the WiFi shield's ACTIVE_LOW
+ * gpio_nrf_qspi_cs_sel on the same pin): "active" = physical high =
+ * connector.
+ *
+ * P0.18/P0.19 are also declared by SENSEI_WiFi_SD_Shield_V1
+ * (gpio_nrf_qspi_cs / gpio_nrf_qspi_cs_sel, under gpio-leds): the LED
+ * driver drives both physically high at boot, before sense_trigger_init().
+ *
+ * External signals must not exceed the nRF GPIO supply (VDD): level-shift
+ * higher-voltage (e.g. 5 V TTL) sync outputs.
+ */
+
+/ {
+	/* gpio-keys, not gpio-leds: CONFIG_LED_GPIO would configure every
+	 * gpio-leds child as an output at boot (driving against the external
+	 * device on SENSE). CONFIG_INPUT is off, so no driver claims these
+	 * nodes -- same pattern as wulpus_host_data_rdy. Outputs here are
+	 * configured by sense_trigger_init(). */
+	sense_trigger_gpios {
+		compatible = "gpio-keys";
+
+		sense_pin: sense_pin {
+			gpios = <&gpio0 17 GPIO_ACTIVE_HIGH>;
+			label = "Sense-Trigger SENSE (in)";
+		};
+
+		trigger_pin: trigger_pin {
+			gpios = <&gpio0 18 GPIO_ACTIVE_HIGH>;
+			label = "Sense-Trigger TRIGGER (out)";
+		};
+
+		sense_cs_route: sense_cs_route {
+			gpios = <&gpio0 19 GPIO_ACTIVE_HIGH>;
+			label = "Sense-Trigger P0.18 mux select (high = connector)";
+		};
+	};
+};
